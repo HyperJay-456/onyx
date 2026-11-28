@@ -101,6 +101,7 @@ from onyx.tools.tool_constructor import (
     SearchToolConfig,
     construct_tools,
 )
+from onyx.tools.tool_implementations.python.python_tool import PythonTool
 from onyx.tools.tool_implementations.question.question_tool import QuestionTool
 from onyx.tools.tool_implementations.sandbox.sandbox_tools import (
     SANDBOX_TOOLS,
@@ -1087,6 +1088,11 @@ def construct_chat_tools(
         # The chat agent and its subagents share one sandbox turn. Deep
         # research turns never offer the sandbox tools.
         if not setup.sandbox_tools:
+            # Without a sandbox, the Python tool needs the Code Interpreter.
+            if any(isinstance(tool, PythonTool) for tool in tools) and (
+                not PythonTool.code_interpreter_available()
+            ):
+                tools = [tool for tool in tools if not isinstance(tool, PythonTool)]
             return tools, None
         sandbox = SANDBOX_TOOLS[llm.config.tool_family]
         turn = SandboxTurn(
@@ -1097,6 +1103,9 @@ def construct_chat_tools(
             copy_vm_chat_files=setup.copy_vm_chat_files,
             shell=sandbox.shell,
         )
+        for tool in tools:
+            if isinstance(tool, PythonTool):
+                tool.use_sandbox(turn)
         sandbox_tools = [tool(turn) for tool in sandbox.tools]
         # A turn that runs without asking (evals) gates no built-in action,
         # as integration policies allow its Ask actions.
