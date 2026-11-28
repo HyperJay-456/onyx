@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -20,6 +21,8 @@ import {
   type ChatRightPanelAction,
   type ChatRightPanelState,
 } from "@/lib/chat/rightPanel";
+import { useCurrentMessageTree } from "@/app/app/stores/useChatSessionStore";
+import { readWaitingToolRequests } from "@/lib/chat/toolApprovals";
 import { downloadFile } from "@/lib/download";
 import { errorHandlingFetcher, type FetchError } from "@/lib/fetcher";
 import { SWR_KEYS } from "@/lib/swr-keys";
@@ -512,5 +515,27 @@ export function useChromeBrowserState(
       refreshInterval: (data) => (polling || data?.grant ? CHROME_POLL_MS : 0),
       errorRetryInterval: CHROME_POLL_MS,
     }
+  );
+}
+
+export type WaitingSiteApproval = Extract<
+  ReturnType<typeof readWaitingToolRequests>[number],
+  { kind: "approval" }
+>;
+
+/** The chat's approvals that wait for its browser tools. */
+export function useWaitingSiteApprovals(): WaitingSiteApproval[] {
+  const tree = useCurrentMessageTree();
+  return useMemo(
+    () =>
+      tree
+        ? readWaitingToolRequests(tree).flatMap((item) =>
+            item.kind === "approval" &&
+            item.request.tool_name.startsWith("browser_")
+              ? [item]
+              : []
+          )
+        : [],
+    [tree]
   );
 }
