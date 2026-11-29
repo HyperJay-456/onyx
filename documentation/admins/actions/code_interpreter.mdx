@@ -116,7 +116,7 @@ The following environment variables control Code Interpreter on self-hosted depl
 | `PYTHON_TOOL_MAX_OUTPUT_LENGTH` | `50000` | Maximum characters of stdout and stderr (each) returned to the model. Longer output is truncated. |
 | `PYTHON_TOOL_MAX_STAGED_FILES` | `25` | Maximum number of chat, Agent, and Project files sent into one code run. |
 | `PYTHON_TOOL_MAX_STAGED_BYTES` | `104857600` (100 MiB) | Maximum total size of chat, Agent, and Project files sent into one code run. |
-| `PYTHON_TOOL_STAGING_CONCURRENCY` | `8` | Number of files that Onyx copies into the sandbox at the same time. |
+| `PYTHON_TOOL_STAGING_CONCURRENCY` | `8` | Number of files that Onyx reads from file storage at the same time before it copies them into the sandbox. |
 
 <Warning>
   Onyx v6 does not read the old `CODE_INTERPRETER_*` names of these variables.
