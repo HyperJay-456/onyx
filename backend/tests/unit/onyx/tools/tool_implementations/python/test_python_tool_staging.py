@@ -302,3 +302,16 @@ def test_logs_omit_code_filenames_and_error_text(
     assert result.is_error
     for marker in (code_marker, file_marker, error_marker, read_marker):
         assert marker not in caplog.text
+
+
+def test_dedupe_never_reuses_a_taken_fallback_name() -> None:
+    from onyx.tools.tool_implementations.python.python_tool import (
+        _dedupe_staged_filename,
+    )
+
+    seen = {"attachments"}
+    names = [
+        _dedupe_staged_filename(name, seen, str(index))
+        for index, name in enumerate(["attachments_1", "attachments"])
+    ]
+    assert names == ["attachments_1", "attachments_1_1"]

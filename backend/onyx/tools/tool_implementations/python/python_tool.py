@@ -33,8 +33,8 @@ from onyx.tools.models import (
     ToolContext,
 )
 from onyx.tools.ordering import ToolRank
+from onyx.tools.tool_implementations.python.models import StagedFile
 from onyx.tools.tool_implementations.python.sandbox_runner import (
-    StagedFile,
     run_python_in_sandbox,
 )
 from onyx.tools.tool_implementations.sandbox.turn import SandboxTurn
@@ -73,11 +73,17 @@ def _dedupe_staged_filename(
         return safe_filename
 
     base, ext = os.path.splitext(safe_filename)
-    suffix = f"_{fallback_id}{ext}"
-    max_base_len = max(1, PYTHON_TOOL_FILENAME_MAX_LENGTH - len(suffix))
-    deduped_filename = f"{base[:max_base_len]}{suffix}"
-    seen_filenames.add(deduped_filename)
-    return deduped_filename
+    # The fallback name can itself be taken (an earlier file had that name).
+    attempt = 0
+    while True:
+        tag = fallback_id if attempt == 0 else f"{fallback_id}_{attempt}"
+        suffix = f"_{tag}{ext}"
+        max_base_len = max(1, PYTHON_TOOL_FILENAME_MAX_LENGTH - len(suffix))
+        deduped_filename = f"{base[:max_base_len]}{suffix}"
+        if deduped_filename not in seen_filenames:
+            seen_filenames.add(deduped_filename)
+            return deduped_filename
+        attempt += 1
 
 
 def _code_references_file(filename: str, code: str) -> bool:
