@@ -267,9 +267,6 @@
     },
     "toolsPopover": {
       "configureLinks": {
-        "codeInterpreter": {
-          "tooltip": "Code-Interpreter konfigurieren"
-        },
         "imageGeneration": {
           "tooltip": "Bilderzeugung konfigurieren"
         },
@@ -1520,67 +1517,6 @@
         "webSearch": {
           "description": "Das Web nach Echtzeitinformationen und aktuellen Ergebnissen durchsuchen.",
           "title": "Websuche"
-        }
-      }
-    },
-    "codeInterpreter": {
-      "card": {
-        "description": "Integrierte Python-Laufzeitumgebung",
-        "disconnectButton": {
-          "tooltip": "Trennen"
-        },
-        "disconnectedTitle": "Code-Interpreter (getrennt)",
-        "reconnectButton": {
-          "label": "Erneut verbinden"
-        },
-        "refreshButton": {
-          "tooltip": "Aktualisieren"
-        },
-        "title": "Code-Interpreter"
-      },
-      "disconnectModal": {
-        "body": {
-          "description": "Alle laufenden Sitzungen, die mit dem <emphasis>Code-Interpreter</emphasis> verbunden sind, funktionieren nicht mehr. Beachten Sie, dass dabei keine Daten aus Ihrer Laufzeitumgebung entfernt werden. Sie können sich später bei Bedarf erneut mit dieser Laufzeitumgebung verbinden."
-        },
-        "header": {
-          "title": "Code-Interpreter trennen"
-        },
-        "submitButton": {
-          "label": "Trennen"
-        }
-      },
-      "errorCard": {
-        "connectionLost": {
-          "title": "Fehler: Verbindung verloren"
-        },
-        "generic": {
-          "title": "Code-Interpreter-Fehler"
-        }
-      },
-      "header": {
-        "description": "Sichere und isolierte Python-Laufzeitumgebung für Ihr LLM. Weitere Details finden Sie in der Dokumentation.",
-        "title": "Code-Interpreter"
-      },
-      "status": {
-        "checking": {
-          "label": "Wird geprüft..."
-        },
-        "connectionLost": {
-          "label": "Verbindung verloren"
-        },
-        "healthy": {
-          "label": "Verbunden"
-        },
-        "unhealthy": {
-          "label": "Nicht funktionsfähig"
-        }
-      },
-      "toggleError": {
-        "disconnect": {
-          "message": "Der Code-Interpreter konnte nicht getrennt werden"
-        },
-        "reconnect": {
-          "message": "Der Code-Interpreter konnte nicht erneut verbunden werden"
         }
       }
     },
@@ -16515,9 +16451,6 @@
         },
         "chatPreferences": {
           "label": "Chat-Einstellungen"
-        },
-        "codeInterpreter": {
-          "label": "Code-Interpreter"
         },
         "craftAccess": {
           "label": "Zugriff"

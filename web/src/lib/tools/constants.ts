@@ -50,10 +50,6 @@ export const ADMIN_CONFIG_LINKS: Record<
     href: ADMIN_ROUTES.WEB_SEARCH.path,
     tooltip: "Configure Web Search",
   },
-  [PYTHON_TOOL_ID]: {
-    href: ADMIN_ROUTES.CODE_INTERPRETER.path,
-    tooltip: "Configure Code Interpreter",
-  },
 };
 
 /** Where an admin goes for a tool that is neither built-in nor from MCP. */

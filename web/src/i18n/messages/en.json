@@ -267,9 +267,6 @@
     },
     "toolsPopover": {
       "configureLinks": {
-        "codeInterpreter": {
-          "tooltip": "Configure Code Interpreter"
-        },
         "imageGeneration": {
           "tooltip": "Configure Image Generation"
         },
@@ -1520,67 +1517,6 @@
         "webSearch": {
           "description": "Search the web for real-time information and up-to-date results.",
           "title": "Web Search"
-        }
-      }
-    },
-    "codeInterpreter": {
-      "card": {
-        "description": "Built-in Python runtime",
-        "disconnectButton": {
-          "tooltip": "Disconnect"
-        },
-        "disconnectedTitle": "Code Interpreter (Disconnected)",
-        "reconnectButton": {
-          "label": "Reconnect"
-        },
-        "refreshButton": {
-          "tooltip": "Refresh"
-        },
-        "title": "Code Interpreter"
-      },
-      "disconnectModal": {
-        "body": {
-          "description": "All running sessions connected to <emphasis>Code Interpreter</emphasis> will stop working. Note that this will not remove any data from your runtime. You can reconnect to this runtime later if needed."
-        },
-        "header": {
-          "title": "Disconnect Code Interpreter"
-        },
-        "submitButton": {
-          "label": "Disconnect"
-        }
-      },
-      "errorCard": {
-        "connectionLost": {
-          "title": "Connection Lost Error"
-        },
-        "generic": {
-          "title": "Code Interpreter Error"
-        }
-      },
-      "header": {
-        "description": "Safe and sandboxed Python runtime available to your LLM. See docs for more details.",
-        "title": "Code Interpreter"
-      },
-      "status": {
-        "checking": {
-          "label": "Checking..."
-        },
-        "connectionLost": {
-          "label": "Connection Lost"
-        },
-        "healthy": {
-          "label": "Connected"
-        },
-        "unhealthy": {
-          "label": "Unhealthy"
-        }
-      },
-      "toggleError": {
-        "disconnect": {
-          "message": "Failed to disconnect Code Interpreter"
-        },
-        "reconnect": {
-          "message": "Failed to reconnect Code Interpreter"
         }
       }
     },
@@ -16515,9 +16451,6 @@
         },
         "chatPreferences": {
           "label": "Chat Preferences"
-        },
-        "codeInterpreter": {
-          "label": "Code Interpreter"
         },
         "craftAccess": {
           "label": "Access"

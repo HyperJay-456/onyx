@@ -267,9 +267,6 @@
     },
     "toolsPopover": {
       "configureLinks": {
-        "codeInterpreter": {
-          "tooltip": "Configurar el intérprete de código"
-        },
         "imageGeneration": {
           "tooltip": "Configurar la generación de imágenes"
         },
@@ -1520,67 +1517,6 @@
         "webSearch": {
           "description": "Busca en la web información en tiempo real y resultados actualizados.",
           "title": "Búsqueda web"
-        }
-      }
-    },
-    "codeInterpreter": {
-      "card": {
-        "description": "Entorno de ejecución de Python integrado",
-        "disconnectButton": {
-          "tooltip": "Desconectar"
-        },
-        "disconnectedTitle": "Intérprete de código (desconectado)",
-        "reconnectButton": {
-          "label": "Volver a conectar"
-        },
-        "refreshButton": {
-          "tooltip": "Actualizar"
-        },
-        "title": "Intérprete de código"
-      },
-      "disconnectModal": {
-        "body": {
-          "description": "Todas las sesiones activas conectadas al <emphasis>intérprete de código</emphasis> dejarán de funcionar. Ten en cuenta que esto no elimina ningún dato de tu entorno de ejecución. Puedes volver a conectarte a este entorno más tarde si lo necesitas."
-        },
-        "header": {
-          "title": "Desconectar el intérprete de código"
-        },
-        "submitButton": {
-          "label": "Desconectar"
-        }
-      },
-      "errorCard": {
-        "connectionLost": {
-          "title": "Error de conexión perdida"
-        },
-        "generic": {
-          "title": "Error del intérprete de código"
-        }
-      },
-      "header": {
-        "description": "Entorno de ejecución de Python seguro y aislado disponible para tu LLM. Consulta la documentación para ver más detalles.",
-        "title": "Intérprete de código"
-      },
-      "status": {
-        "checking": {
-          "label": "Comprobando..."
-        },
-        "connectionLost": {
-          "label": "Conexión perdida"
-        },
-        "healthy": {
-          "label": "Conectado"
-        },
-        "unhealthy": {
-          "label": "Con problemas"
-        }
-      },
-      "toggleError": {
-        "disconnect": {
-          "message": "No se pudo desconectar el intérprete de código"
-        },
-        "reconnect": {
-          "message": "No se pudo volver a conectar el intérprete de código"
         }
       }
     },
@@ -16515,9 +16451,6 @@
         },
         "chatPreferences": {
           "label": "Preferencias del chat"
-        },
-        "codeInterpreter": {
-          "label": "Intérprete de código"
         },
         "craftAccess": {
           "label": "Acceso"

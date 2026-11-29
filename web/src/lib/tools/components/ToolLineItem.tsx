@@ -91,9 +91,6 @@ export default function ToolLineItem({ tool }: ToolLineItemProps) {
         "toolsPopover.configureLinks.imageGeneration.tooltip"
       ),
       [WEB_SEARCH_TOOL_ID]: t("toolsPopover.configureLinks.webSearch.tooltip"),
-      [PYTHON_TOOL_ID]: t(
-        "toolsPopover.configureLinks.codeInterpreter.tooltip"
-      ),
       openapi: t("toolsPopover.configureLinks.openapi.tooltip"),
     }),
     [t]

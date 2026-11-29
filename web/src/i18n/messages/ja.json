@@ -267,9 +267,6 @@
     },
     "toolsPopover": {
       "configureLinks": {
-        "codeInterpreter": {
-          "tooltip": "コードインタープリターを設定"
-        },
         "imageGeneration": {
           "tooltip": "画像生成を設定"
         },
@@ -1520,67 +1517,6 @@
         "webSearch": {
           "description": "ウェブを検索して、リアルタイムの情報と最新の結果を取得します。",
           "title": "ウェブ検索"
-        }
-      }
-    },
-    "codeInterpreter": {
-      "card": {
-        "description": "組み込みの Python ランタイム",
-        "disconnectButton": {
-          "tooltip": "接続を解除"
-        },
-        "disconnectedTitle": "コードインタープリター (接続解除済み)",
-        "reconnectButton": {
-          "label": "再接続"
-        },
-        "refreshButton": {
-          "tooltip": "更新"
-        },
-        "title": "コードインタープリター"
-      },
-      "disconnectModal": {
-        "body": {
-          "description": "<emphasis>コードインタープリター</emphasis> に接続している実行中のセッションは、すべて停止します。ランタイムからデータが削除されることはありません。必要に応じて、後でこのランタイムに再接続できます。"
-        },
-        "header": {
-          "title": "コードインタープリターの接続解除"
-        },
-        "submitButton": {
-          "label": "接続を解除"
-        }
-      },
-      "errorCard": {
-        "connectionLost": {
-          "title": "接続切断エラー"
-        },
-        "generic": {
-          "title": "コードインタープリターのエラー"
-        }
-      },
-      "header": {
-        "description": "LLM が利用できる、安全でサンドボックス化された Python ランタイムです。詳細はドキュメントを参照してください。",
-        "title": "コードインタープリター"
-      },
-      "status": {
-        "checking": {
-          "label": "確認しています..."
-        },
-        "connectionLost": {
-          "label": "接続が切断されました"
-        },
-        "healthy": {
-          "label": "接続済み"
-        },
-        "unhealthy": {
-          "label": "異常"
-        }
-      },
-      "toggleError": {
-        "disconnect": {
-          "message": "コードインタープリターの接続解除に失敗しました"
-        },
-        "reconnect": {
-          "message": "コードインタープリターの再接続に失敗しました"
         }
       }
     },
@@ -16515,9 +16451,6 @@
         },
         "chatPreferences": {
           "label": "チャット設定"
-        },
-        "codeInterpreter": {
-          "label": "コードインタープリター"
         },
         "craftAccess": {
           "label": "アクセス"
