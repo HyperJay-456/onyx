@@ -1,10 +1,8 @@
-"""Where a turn's Python tool runs: in the harness sandbox when the turn has
-one, else in the Code Interpreter, else nowhere."""
+"""A turn's Python tool runs in its harness sandbox; a turn without one has
+no Python tool."""
 
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
-
-import pytest
 
 from onyx.chat.execution import construct_chat_tools
 from onyx.llm.cancellation import CancellationSignal
@@ -33,16 +31,13 @@ def _setup(*, sandbox_tools: bool) -> MagicMock:
     return setup
 
 
-def _tools(*, sandbox_tools: bool, code_interpreter: bool) -> list[Tool]:
+def _tools(*, sandbox_tools: bool) -> list[Tool]:
     python_tool = PythonTool(tool_id=1, chat_session_id=uuid4())
     with (
         patch("onyx.chat.execution.construct_tools", return_value=[python_tool]),
         patch("onyx.chat.execution.SearchToolConfig"),
         patch("onyx.chat.execution.CustomToolConfig"),
         patch("onyx.chat.execution.FileReaderToolConfig"),
-        patch.object(
-            PythonTool, "code_interpreter_available", return_value=code_interpreter
-        ),
         patch("onyx.chat.execution.get_current_tenant_id", return_value="public"),
         patch("onyx.tools.tool_implementations.sandbox.turn.get_cache_backend"),
     ):
@@ -56,24 +51,15 @@ def _tools(*, sandbox_tools: bool, code_interpreter: bool) -> list[Tool]:
     return tools
 
 
-@pytest.mark.parametrize("code_interpreter", [True, False])
-def test_sandbox_turn_runs_python_in_the_sandbox(code_interpreter: bool) -> None:
-    tools = _tools(sandbox_tools=True, code_interpreter=code_interpreter)
+def test_sandbox_turn_runs_python_in_the_sandbox() -> None:
+    tools = _tools(sandbox_tools=True)
 
     python_tools = [t for t in tools if isinstance(t, PythonTool)]
     assert len(python_tools) == 1
     assert python_tools[0].runs_in_sandbox
 
 
-def test_turn_without_sandbox_uses_the_code_interpreter() -> None:
-    tools = _tools(sandbox_tools=False, code_interpreter=True)
-
-    python_tools = [t for t in tools if isinstance(t, PythonTool)]
-    assert len(python_tools) == 1
-    assert not python_tools[0].runs_in_sandbox
-
-
-def test_turn_without_sandbox_or_code_interpreter_has_no_python_tool() -> None:
-    tools = _tools(sandbox_tools=False, code_interpreter=False)
+def test_turn_without_sandbox_has_no_python_tool() -> None:
+    tools = _tools(sandbox_tools=False)
 
     assert not any(isinstance(t, PythonTool) for t in tools)

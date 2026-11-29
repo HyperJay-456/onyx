@@ -16,38 +16,37 @@ from onyx.tools.models import (
     PythonExecutionDelta,
     ToolContext,
 )
-from onyx.tools.tool_implementations.python.code_interpreter_client import (
-    StreamErrorEvent,
-    StreamOutputEvent,
-    StreamResultEvent,
-)
 from onyx.tools.tool_implementations.python.python_tool import PythonTool
+from onyx.tools.tool_implementations.python.sandbox_runner import SandboxPythonRun
 
 TOOL_MODULE = "onyx.tools.tool_implementations.python.python_tool"
 
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_python_streams_chunks_without_repeating_final_output(fails: bool) -> None:
-    chunks = [
-        StreamOutputEvent(stream="stdout", data="hello\n"),
-        StreamOutputEvent(stream="stderr", data="warning\n"),
-        StreamOutputEvent(stream="stdout", data="hello\n"),
-    ]
-    client = MagicMock()
-    client.execute_streaming.return_value = iter(
-        [
-            *chunks,
-            StreamErrorEvent(message="execution failed")
-            if fails
-            else StreamResultEvent(
-                exit_code=0, timed_out=False, duration_ms=10, files=[]
-            ),
-        ]
-    )
+    def run(*_args: object, invocation: ToolInvocation, **_kwargs: object) -> SandboxPythonRun:
+        # As the sandbox run: stdout live, stderr once at the end.
+        invocation.update(ToolProgress(details=PythonExecutionDelta(stdout="hello\n")))
+        invocation.update(ToolProgress(details=PythonExecutionDelta(stdout="hello\n")))
+        if fails:
+            raise RuntimeError("execution failed")
+        invocation.update(
+            ToolProgress(details=PythonExecutionDelta(stderr="warning\n"))
+        )
+        return SandboxPythonRun(
+            stdout="hello\nhello\n",
+            stderr="warning\n",
+            exit_code=0,
+            timed_out=False,
+            generated_files=[],
+            notice=None,
+        )
+
     progress: list[ToolProgress] = []
-    with patch(f"{TOOL_MODULE}.CodeInterpreterClient") as client_class:
-        client_class.return_value.__enter__.return_value = client
-        result = PythonTool(tool_id=1, chat_session_id=uuid4()).run(
+    tool = PythonTool(tool_id=1, chat_session_id=uuid4())
+    tool.use_sandbox(MagicMock())
+    with patch(f"{TOOL_MODULE}.run_python_in_sandbox", run):
+        result = tool.run(
             ToolInvocation(
                 call_id="python-1",
                 arguments={"code": "print('hello')"},
@@ -57,11 +56,13 @@ def test_python_streams_chunks_without_repeating_final_output(fails: bool) -> No
             ToolContext(chat_files=[]),
         )
 
-    assert [update.details for update in progress] == [
+    streamed = [
         PythonExecutionDelta(stdout="hello\n"),
-        PythonExecutionDelta(stderr="warning\n"),
         PythonExecutionDelta(stdout="hello\n"),
     ]
+    if not fails:
+        streamed.append(PythonExecutionDelta(stderr="warning\n"))
+    assert [update.details for update in progress] == streamed
     call = ToolCall(id="python-1", name=PythonTool.NAME, arguments={})
     renderer = ToolRenderer(call, Placement(turn_index=0))
     packets = [
@@ -71,7 +72,7 @@ def test_python_streams_chunks_without_repeating_final_output(fails: bool) -> No
         (packet.obj.stdout, packet.obj.stderr)
         for packet in packets
         if isinstance(packet.obj, PythonToolDelta)
-    ] == [("hello\n", ""), ("", "warning\n"), ("hello\n", "")]
+    ] == [(delta.stdout, delta.stderr) for delta in streamed]
     assert isinstance(result, ToolResult)
     details = result.details
     assert isinstance(details, LlmPythonExecutionResult)
