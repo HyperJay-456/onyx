@@ -36,11 +36,14 @@ Each code run is independent. Network traffic from the sandbox goes through a pr
 
 ## Availability
 
-Code Interpreter does not appear in the actions menu in these cases:
+Code Interpreter does not appear in the actions menu when the deployment has no sandbox backend,
+or when an admin turned the action off.
 
-- The deployment has no sandbox backend, or an admin turned the action off.
+The LLM also cannot run code in these chats, even when the actions menu shows Code Interpreter:
+
 - You are not signed in, or you use an incognito chat.
 - The chat uses more than one model.
 - You chat through the Slack or Discord bot, or you run deep research.
+- Another user owns the chat, for example a shared chat.
 
 For setup and troubleshooting, see the [admin configuration guide](/admins/actions/code_interpreter).
