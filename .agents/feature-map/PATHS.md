@@ -224,7 +224,6 @@ covers new files that match it.
 | `backend/onyx/server/gateway/`, `backend/ee/onyx/server/gateway/`, `backend/onyx/server/features/build/craft_gateway.py` | llm-gateway |
 | `backend/onyx/voice/`, `backend/onyx/server/manage/voice/`, `backend/onyx/db/voice.py` | voice |
 | `backend/onyx/image_gen/`, `backend/onyx/server/features/image_generation/`, `backend/onyx/server/manage/image_generation/`, `backend/onyx/db/image_generation.py` | image-generation |
-| `backend/onyx/db/code_interpreter.py`, `backend/onyx/server/manage/code_interpreter/` | code-execution |
 | `backend/onyx/agents/` | agent-runtime |
 | `backend/onyx/agents/compaction.py` | agent-runtime, context-assembly |
 | `backend/onyx/agents/tool_execution.py`, `backend/onyx/agents/tools.py` | agent-runtime, tools-framework |
@@ -376,7 +375,6 @@ covers new files that match it.
 | `web/src/app/ee/admin/theme/`, `web/src/lib/app/components/Logo.tsx`, `web/src/lib/app/components/LanguageSelect.tsx`, `web/src/lib/analytics/shared.tsx` | whitelabelling-and-theme |
 | `web/src/app/admin/web-search/`, `web/src/views/admin/WebSearchPage/`, `web/src/lib/webSearch/` | web-search |
 | `web/src/app/admin/image-generation/`, `web/src/views/admin/ImageGenerationPage/` | image-generation |
-| `web/src/app/admin/code-interpreter/`, `web/src/views/admin/CodeInterpreterPage/`, `web/src/hooks/useCodeInterpreter.ts` | code-execution |
 
 ---
 

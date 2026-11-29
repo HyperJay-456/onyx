@@ -1,7 +1,7 @@
 # Code Execution
 
-> `run_python` runs Python code in the user's harness sandbox when the turn
-> has the sandbox tools, else in an external Code Interpreter service.
+> `run_python` runs Python code in the user's harness sandbox; a turn
+> without the sandbox tools has no `run_python`.
 > Code mode's run tool (`execute_code`) runs
 > a Python program that calls the other chat tools in local Monty sandbox
 > workers, and the sandbox tools run commands, edit files and publish files
@@ -40,14 +40,12 @@
   Images that a program generates show above the answer. Each program starts
   fresh; a program keeps JSON values for later programs of the chat, also in
   later messages, with `store()` and `load()`.
-- **An admin** opens the Code Interpreter admin page. It shows whether the
-  service is reachable and healthy, and has a switch that turns code execution
-  off for the whole deployment.
-- **When the admin switch is off**, the model cannot call `run_python`. A turn
-  with the sandbox tools runs it in the user's sandbox. Another turn needs the
-  service: when it is unreachable or the URL is empty, that turn has no
-  `run_python`. When code fails or times out, the user sees the error output
-  and the turn continues.
+- **An admin** turns the Code Interpreter action on or off per agent and in
+  Chat Preferences. There is no deployment-wide switch: a deployment without
+  harness sandboxes has no `run_python`, and neither has a turn without the
+  sandbox tools (anonymous, incognito, multi-model, bots, deep research).
+  When code fails or times out, the user sees the error output and the turn
+  continues.
 - **With harness sandboxes** (the container backend,
   `SANDBOX_CONTAINER_HARNESS=true` with `auto` or `pod`; or Firecracker,
   `SANDBOX_RUNTIME=firecracker` and `SANDBOX_FC_TEMPLATE`, with `auto` only
@@ -92,8 +90,7 @@
 
 ## Scope
 
-This component owns `PythonTool`, the Code Interpreter client, the settings
-table with its admin API and page, and code mode's sandbox driver, tool
+This component owns `PythonTool` and its sandbox run, and code mode's sandbox driver, tool
 stubs, program store, model-facing text, `CodeModeTool` and its result
 details, and the sandbox tools (`exec_command`, `write_stdin`,
 `apply_patch`, `edit`, `write`, `library_create_library_file`, `library_list`,
@@ -103,41 +100,29 @@ they share. Code mode's packets and replay belong to [[streaming-protocol]], and
 the shared reader of result documents belongs to [[citations]].
 
 It does not own:
-- The Code Interpreter service. It is a separate deployment with its own
-  release line. This repository has only the client and a pinned image tag in
-  the Docker Compose files.
 - Access to generated and published files. They use the chat-session stamp
   and the `chat_artifact` versions that [[file-store-and-user-files]] defines.
-- The Craft sandboxes ([[craft-sandboxes]]). They are a separate system and do
-  not use the Code Interpreter client. The sandbox tools call their
-  `HarnessSandbox` client, which [[craft-sandboxes]] owns.
+- The Craft sandboxes ([[craft-sandboxes]]). The sandbox tools and
+  `run_python` call their `HarnessSandbox` client, which [[craft-sandboxes]]
+  owns.
 
 ---
 
 ## Architecture
 
 ```
-run_python in a sandbox turn (construct_chat_tools -> PythonTool.use_sandbox)
-  PythonTool._run_in_sandbox         same staging selection and caps, no upload cache
-    sandbox_runner.run_python_in_sandbox
-      run dir                        session_tool_results(<session>)/python/<run>/ (purged with the session)
-      write runner.py, code.py,      workspace/ = cwd; code outside it never comes back
-        staged files into workspace/
-      exec_command + write_stdin polls   `timeout` ends the code; stdout streams, stderr -> file
-      manifest (sha256 per file)     new or changed files -> file store (session stamp)
-      rm -rf run dir
-  A turn without the sandbox keeps the Code Interpreter path below; without a
-  healthy service construct_chat_tools drops the tool.
-
-run_python (stateless, one call = one execution)
+run_python (stateless, one call = one execution; construct_chat_tools -> PythonTool.use_sandbox)
   PythonTool._run
     _select_files_for_staging        referenced files first, then recent, inside caps
-    _upload_and_stage                upload once per (filename, hash) per tool instance;
-                                     best effort across parallel calls
-    client.execute_streaming         POST /v1/execute/stream (SSE); on 404 -> /v1/execute
-    per output event                 invocation.update(ToolProgress(details=PythonExecutionDelta))
-    generated files                  download -> file store (session stamp)
-                                     -> delete the service copy
+    sandbox_runner.run_python_in_sandbox
+      run dir                        session_tool_results(<session>)/python/<run>/ (purged with the session)
+      write runner.py, code.py,      workspace/ = cwd; code outside it never comes back;
+        staged files into workspace/   attachments/ links to the chat's file copies
+      exec_command + write_stdin polls   `timeout` ends the code; stdout streams,
+                                     stderr -> file, streamed once at the end
+      manifest (sha256 per file)     new or changed files -> file store (session stamp)
+      rm -rf run dir
+  A turn without the sandbox tools drops the tool (construct_chat_tools).
 ```
 
 ```
@@ -1065,14 +1050,11 @@ exec_command (bash for Claude models; SHELL_SHAPES) / write_stdin / apply_patch 
                                         run's later end or the lease does
 ```
 
-**Availability.** `PythonTool.is_available` needs
-`CodeInterpreterServer.server_enabled`, and either configured harness
-sandboxes (`sandbox_tools_configured`) or a non-empty
-`CODE_INTERPRETER_BASE_URL` with a healthy service. Per turn,
-`construct_chat_tools` binds the tool to the sandbox turn, or keeps the
-service (`PythonTool.code_interpreter_available`), or drops the tool. The process caches the health result for 30 seconds per base
-URL in the process (`_HEALTH_CACHE_TTL_SECONDS`). The admin health endpoint
-makes a live check, and every live check refreshes that cache.
+**Availability.** `PythonTool.is_available` is
+`microvm/availability.py:sandbox_tools_configured`. Per turn,
+`construct_chat_tools` binds the tool to the sandbox turn, or drops it when
+the turn has no sandbox tools. The `code_interpreter_server` table stays but
+nothing reads it.
 
 **Input files.** `PythonTool` reads the turn's chat files from
 `ToolContext.chat_files`. Before the turn,
@@ -1086,7 +1068,8 @@ text or through search. `chat/agent.py:ChatFeature._finalize_tool` attaches the
 raw source files of search hits to `ChatSearchResult.staged_files`
 (`chat/files.py:build_python_chat_files_from_search_docs`), only when the chat
 offers the Python tool and has no sandbox
-(`ToolContext.python_stages_search_files`). The search tool maps each
+(`ToolContext.python_stages_search_files`). `run_python` now runs only in
+sandbox turns, so no turn stages them; the path can go. The search tool maps each
 connector file to its name in `SearchDocsResponse.openable_file_names` (one
 file record query; the result's text uses the same names), so staging reads
 no file records and names no file itself; `PythonTool` applies the staging
@@ -1100,38 +1083,28 @@ the files of its nested searches the same way, when its context's
 `python_stages_search_files` is set
 (`tools/tool_implementations/code_mode/cells.py:CodeCell._run_call`), so a later
 `run_python` call in the same program can open them. Staging has caps on file
-count, total bytes and parallel uploads. When files are dropped, the model gets
+count, total bytes and parallel reads. When files are dropped, the model gets
 a `staging_notice` in the result.
-
-**Busy service.** Python execution requests go through
-`CodeInterpreterClient._send_with_admission_retry`. It retries HTTP 429 and 503,
-follows `Retry-After`, and stays inside the call's time budget. Then it raises
-`CodeInterpreterBusyError`. The client sends file and health requests once.
 
 ---
 
 ## Contracts and traps
 
-1. `isolation-is-service-job` **The Code Interpreter service, or the user's harness sandbox, isolates Python execution.**
-   Onyx trusts the service at `CODE_INTERPRETER_BASE_URL`. Changing this URL changes where user code runs.
-   A sandbox turn runs the code in the user's sandbox (`chat/execution.py:construct_chat_tools`).
+1. `isolation-is-service-job` **The user's harness sandbox isolates Python execution.**
+   `run_python` runs only in a sandbox turn (`chat/execution.py:construct_chat_tools`);
+   never run user code in an Onyx process.
    Code mode runs programs in its own sandbox ([[#code-mode-sandbox-is-language-level]]).
-2. `default-url-not-empty` **The default URL is not empty.**
-   `CODE_INTERPRETER_BASE_URL` defaults to `http://localhost:8000` in
-   `configs/app_configs.py`. Only an explicit empty value turns the service path
-   off without a network call (sandbox turns do not use it). An unset value makes every turn depend on the health
-   check, which fails when nothing listens.
 3. `truncate-before-model` **Truncate output before it reaches the model.**
-   `run_python` passes stdout and stderr through
-   `tools/tool_implementations/utils.py:truncate_output`, each capped at
-   `CODE_INTERPRETER_MAX_OUTPUT_LENGTH`. Only the live `PythonExecutionDelta`
+   `run_python` cuts stdout and stderr in the middle
+   (`tools/tool_implementations/utils.py:cut_middle`), each capped at
+   `PYTHON_TOOL_MAX_OUTPUT_LENGTH`. Only the live `PythonExecutionDelta`
    stream is complete. The saved `details` hold the truncated output, so a
    reloaded chat shows truncated output. When live output was streamed,
    `chat/renderer.py:ToolRenderer.update` sends the final result with empty
    stdout and stderr and only the new file IDs, so the client must keep the
    deltas it already has.
 4. `errors-are-results` **Execution errors are results, not exceptions.**
-   `PythonTool._run` catches client errors and returns result JSON with
+   `PythonTool._run` catches sandbox errors and returns result JSON with
    `exit_code=-1` and `error` set. The model sees the failure and can fix its
    code. `Tool.run` also handles exceptions ([[tools-framework#run-errors-become-results]]).
 5. `run-python-result-json` **`LlmPythonExecutionResult` is saved in two
@@ -1156,10 +1129,8 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
 10. `run-python-stateless` **`run_python` has no state between calls.** Each call
    is a new execution, and variables do not carry over. `run_python` is a
    `PARALLEL` tool, so the calls of one model step run at the same time on one
-   `PythonTool` instance.
-   `tools/tool_implementations/python/python_tool.py:PythonTool._uploaded_file_cache`
-   only reduces repeat uploads, with no lock: two parallel calls can upload
-   the same file. Do not add other state that calls share. A generated file is
+   `PythonTool` instance, each in its own run directory. Do not add state
+   that calls share. A generated file is
    not an input to a later call in the same turn. In a turn that persists
    content, it becomes an input in later turns only when the answer text
    contains its file ID: `db/chat_response.py:_extract_referenced_file_descriptors`
@@ -1471,10 +1442,6 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
     program, a released wait keeps all program state: sandbox-defined classes
     and instances survive a resume on another worker. Host `ClassInstance`
     values would not, and code mode passes none.
-17. `single-settings-row` **The settings table has exactly one row.**
-    `db/code_interpreter.py:fetch_code_interpreter_server` uses `.one()`. A
-    migration seeds the row with `server_enabled=true`. Without the row,
-    `is_available` raises and the model cannot call `run_python`.
 18. `code-mode-interrupted-run` **A stopped or interrupted program keeps its
     calls and never runs twice.** On Stop, the observation that is attached to
     the cell returns no result (`AgentCancelled`) and stays attached. At the
@@ -1531,10 +1498,10 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
 
 ## Decisions
 
-- **Code mode uses Monty in process, not the Code Interpreter service.** A
+- **Code mode uses Monty in process, not the sandbox.** A
   nested tool call must call back into Onyx (search, MCP credentials,
-  citations). The Code Interpreter service has no callback channel, and a
-  container per call costs 100 ms or more. Monty starts a program in under a
+  citations). The sandbox has no callback channel, and a
+  command in it costs 100 ms or more. Monty starts a program in under a
   millisecond on a warm worker, or about 15 to 30 ms when programs that start
   together wait for a new worker process, and suspends at each tool call.
   Codex uses a V8 isolate for the same reason; Python matches the rest of
@@ -1561,10 +1528,8 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
 
 ## Known issues
 
-- **Uploaded input files stay on the service.** `PythonTool` does not delete
-  staged files, because its upload cache reuses their IDs.
-  The service removes these files when their TTL expires.
-  Onyx cannot see that TTL.
+- **Each call writes its staged files again.** There is no upload cache: a
+  run directory lives for one call.
 - **Code mode limits.** Monty's `asyncio.gather` takes no keyword arguments,
   so the tool description teaches a `try`/`except` wrapper instead of
   `return_exceptions=True`. Parallel `internal_search` calls in one program
@@ -1588,10 +1553,6 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
   content (incognito) saves no tool results, so its writes last only for that
   response. Responses saved without response items replay without `details`
   and contribute nothing.
-- **Stop takes effect at the next Python output chunk.**
-  `run_python` waits for the next chunk before it stops reading. The result is
-  discarded, and generated files that `PythonTool` already saved belong to no
-  `ToolCall`.
 
 ---
 
@@ -1600,24 +1561,14 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
 - [[tools-framework]]: the `Tool` interface and tool construction.
 - [[file-store-and-user-files]]: generated files and their session stamp.
 - [[streaming-protocol]]: Python execution packets.
-- [[authorization]]: `require_permission(FULL_ADMIN_PANEL_ACCESS)` guards the admin
-  API.
 
 ---
 
 ## Recipes
 
-- `local-code-interpreter` **Run a local Code Interpreter service.** Start the `code-interpreter`
-  service from `deployment/docker_compose/docker-compose.yml` with the
-  `deployment/docker_compose/docker-compose.dev.yml` overlay, which publishes
-  port 8000 on the host. That
-  matches the default `CODE_INTERPRETER_BASE_URL` for a backend that runs on the
-  host. Check it with `GET /api/admin/code-interpreter/health`
-  through the frontend.
-- `investigate-python-not-run` **Investigate "the model never runs Python".** Check, in order: that
-  `CODE_INTERPRETER_BASE_URL` is set and not empty
-  ([[#default-url-not-empty]]); that the admin switch is on
-  ([[#single-settings-row]]) and that the admin health endpoint reports healthy. The agent and per-message gates are in
+- `investigate-python-not-run` **Investigate "the model never runs Python".** Check that
+  the turn offers the sandbox tools (`setup.sandbox_tools` in
+  `chat/process_message.py`) and the sandbox status in Admin. The agent and per-message gates are in
   [[tools-framework#investigate-tool-not-called]].
 
 ---
@@ -1626,9 +1577,10 @@ follows `Retry-After`, and stays inside the call's time budget. Then it raises
 
 - Unit tests cover Python tool availability in `backend/tests/unit/onyx/tools/` and execution in
   `backend/tests/unit/onyx/tools/tool_implementations/python/`.
-- External dependency unit tests, against a running service:
-  `backend/tests/external_dependency_unit/tools/`.
-- Integration: `backend/tests/integration/tests/code_interpreter/`.
+- External dependency unit tests: a chat turn with a fake sandbox run in
+  `backend/tests/external_dependency_unit/tools/test_python_tool.py`, and real
+  Docker sandbox runs in
+  `backend/tests/external_dependency_unit/sandbox_container/test_python_tool_harness.py`.
 - Code mode: `backend/tests/unit/onyx/tools/code_mode/`,
   `backend/tests/unit/onyx/chat/test_code_mode_chat.py`,
   `backend/tests/unit/onyx/chat/test_tool_results.py` (the shared result

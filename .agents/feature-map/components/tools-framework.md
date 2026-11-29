@@ -410,9 +410,8 @@ are plain `AgentTool` objects with no `Tool` row, and
    `is_available`.
 3. `is-available-cheap-and-silent` **`is_available` runs on every turn and must
    be cheap.** It runs once per attached built-in tool per model response. Cache
-   remote checks, as
-   `tools/tool_implementations/python/code_interpreter_client.py:CodeInterpreterClient.health`
-   does with `use_cache=True`. An
+   remote checks, as `microvm/availability.py` does for the sandbox node
+   registry. An
    exception hides the tool and only logs, so a bug here looks like "the model
    never uses the tool".
 4. `two-response-channels` **Keep the two `ToolResult` channels apart.**
