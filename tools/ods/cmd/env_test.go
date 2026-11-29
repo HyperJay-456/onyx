@@ -113,7 +113,7 @@ func TestEnvCommand_updatesVSCodeEnvInPlace(t *testing.T) {
 	if got := composeEnvFile(t, content); !maps.Equal(got, want) {
 		t.Fatalf("expected %v, got %v", want, got)
 	}
-	if got := composeCalls(t, bin, "docker"); len(got) != 6 || got[0] != "port ods-proj-relational_db-1 5432" {
+	if got := composeCalls(t, bin, "docker"); len(got) != 5 || got[0] != "port ods-proj-relational_db-1 5432" {
 		t.Fatalf("expected port queries for project ods-proj, got %q", got)
 	}
 }
