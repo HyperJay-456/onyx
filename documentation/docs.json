@@ -108,8 +108,7 @@
               "deployment/production/high_availability",
               "deployment/production/conversion_stage",
               "deployment/production/monitoring",
-              "deployment/production/security",
-              "deployment/production/code_interpreter"
+              "deployment/production/security"
             ]
           },
           {
@@ -802,6 +801,10 @@
     }
   },
   "redirects": [
+    {
+      "source": "/deployment/production/code_interpreter",
+      "destination": "/admins/actions/code_interpreter"
+    },
     {
       "source": "/overview/core_features/coding_agent",
       "destination": "/overview/core_features/chat"

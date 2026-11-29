@@ -1,13 +1,11 @@
 ---
 title: "Code Interpreter"
-description: "Let your Agents write and run Python code in a sandboxed runtime"
+description: "Let your Agents write and run Python code in a sandbox"
 icon: "code"
 ---
 
 The Code Interpreter action lets your Agents write and run Python code to complete tasks such as calculations,
-data analysis, and chart generation.
-The code runs in the open-source [python-sandbox](https://github.com/onyx-dot-app/python-sandbox) service,
-not in the Onyx API server.
+data analysis, and chart generation. The code runs in the user's sandbox, not in the Onyx API server.
 
 ## Capabilities
 
@@ -20,6 +18,27 @@ The LLM decides when to run code based on the user's request. Users do not need 
 
 Each code run is independent.
 Variables from one run are not available in the next run unless the model writes them to a file.
+
+## Where the code runs
+
+Code Interpreter runs the code in the user's sandbox. This is the same sandbox that gives chats the sandbox tools.
+The deployment's sandbox backend sets what the sandbox is:
+
+- **Firecracker**: a Firecracker microVM on Kubernetes nodes with KVM.
+- **Container**: a Kubernetes pod, or a Docker container on a Docker Compose deployment with the sandbox overlay.
+
+A deployment without a sandbox backend does not get the Code Interpreter action. To set up a sandbox backend,
+see [Deploying Craft](/deployment/local/craft).
+
+### Chats without Code Interpreter
+
+These chats do not get the sandbox, so they do not get the Code Interpreter action:
+
+- Chats of anonymous users
+- Incognito chats
+- Chats with more than one model
+- Slack and Discord bots
+- Deep research
 
 ## Files available to the code
 
@@ -36,9 +55,9 @@ and `openpyxl` for this.
 Onyx does not copy other Agent and Project file types, for example PDF and plain text files.
 The model reads the text of these files in the prompt or through search.
 
-The `CODE_INTERPRETER_MAX_STAGED_FILES` and `CODE_INTERPRETER_MAX_STAGED_BYTES` limits apply to all of these files
-together. If a code run has more files than the limits allow, Onyx first copies the files that the code names.
-Onyx always copies at least one file, even if that file is larger than `CODE_INTERPRETER_MAX_STAGED_BYTES`.
+The `PYTHON_TOOL_MAX_STAGED_FILES` and `PYTHON_TOOL_MAX_STAGED_BYTES` limits apply to all of these files together.
+If a code run has more files than the limits allow, Onyx first copies the files that the code names.
+Onyx always copies at least one file, even if that file is larger than `PYTHON_TOOL_MAX_STAGED_BYTES`.
 The model gets a notice that names the files that Onyx did not copy.
 
 ### Code files
@@ -57,55 +76,51 @@ The full list of extensions is `.py`, `.ipynb`, `.js`, `.mjs`, `.cjs`, `.jsx`, `
 `.ps1`, `.rb`, `.go`, `.rs`, `.java`, `.kt`, `.scala`, `.c`, `.h`, `.cc`, `.cpp`, `.hpp`, `.cs`, `.php`, `.swift`, `.r`,
 `.lua`, `.pl`, `.toml`, `.ini`, and `.cfg`.
 
-## Availability
+## Results of a code run
 
-Code Interpreter is available on all editions. Onyx Cloud has it ready to use.
+- The value of the last bare expression in the code prints to the output.
+- Onyx returns stdout and stderr to the model separately. `PYTHON_TOOL_MAX_OUTPUT_LENGTH` caps each of them.
+- Files that the code writes or changes in the working directory come back to the user as downloadable files.
+  One run returns at most 50 files, each up to 100 MiB.
 
-Self-hosted deployments run the code in a separate `code-interpreter` container that ships with the standard Docker
-Compose and Helm deployments, including the Onyx Lite overlays. The Onyx API server never runs the code itself.
-To use a Code Interpreter service you run yourself, point `CODE_INTERPRETER_BASE_URL` at it.
+## Libraries
 
-### Code runs in the user's sandbox
+The sandbox includes these Python libraries: `numpy`, `pandas`, `matplotlib`, `scipy`, `scikit-learn`, `seaborn`,
+`openpyxl`, `python-docx`, `python-pptx`, `pdfplumber`, `pypdf`, `reportlab`, `fpdf2`, `pillow`, `lxml`, and `requests`.
 
-When a deployment has sandboxes (Firecracker nodes or the container sandbox backend),
-a chat that gets the sandbox tools runs the code in the user's sandbox, not in the `code-interpreter` container.
-The files, the limits, and the results stay the same. The sandbox also has `scipy`, `scikit-learn`, `seaborn`, `pypdf`,
-`reportlab`, and `fpdf2`.
+<Note>
+  Onyx v6 removed the separate Code Interpreter service. The sandbox does not include `opencv-python-headless`,
+  `scikit-image`, `xgboost`, `svglib`, or `matplotlib-venn`, which that service had.
+</Note>
 
-Other chats still use the `code-interpreter` container: anonymous users, incognito chats,
-chats with more than one model, Slack and Discord bots, and deep research. Without a Code Interpreter service,
-these chats do not get the action.
+## Network access
 
-## Connect or disconnect the Code Interpreter
-
-Open **Admin Panel → Code Interpreter**. The card shows the connection status of the Code Interpreter service.
-The status refreshes every 30 seconds.
-
-<img className="rounded-image" src="/assets/admins/actions/code_interpreter.webp" alt="Code Interpreter page in the Onyx Admin Panel"/>
-
-Click **Disconnect** to turn Code Interpreter off for the whole deployment.
-Onyx removes the action from every chat without changing any Agent configuration. Running sessions stop.
-No data is removed from the runtime.
+Network traffic from the code goes through the sandbox proxy, and the proxy policy applies.
+See [Craft Architecture](/security/architecture/craft) for the sandbox network boundaries.
 
 ## Enable Code Interpreter for Agents
 
 - **Default Chat**: Go to **Admin Panel > Chat Preferences > Actions & Tools** and turn on **Code Interpreter**.
 - **Custom Agents**: In the [Agent editor](/admins/agents/overview), open **Actions** and turn on **Code Interpreter**.
 
-If you click **Disconnect** on the Code Interpreter page, the action does not appear in chat,
+There is no deployment-wide switch. If the chat does not get the sandbox, the action does not appear in chat,
 even when an Agent has it turned on.
-A chat that runs the code in the user's sandbox does not need the Code Interpreter service.
-Other chats do not show the action when the service is unhealthy.
 
 ## Configuration
 
-The following environment variables control the self-hosted Code Interpreter. All of them are optional. The time limit,
-output, and file limits also apply when the code runs in the user's sandbox.
+The following environment variables control Code Interpreter on self-hosted deployments. All of them are optional.
 
 | Variable | Default | Effect |
 | -------- | ------- | ------ |
-| `CODE_INTERPRETER_BASE_URL` | `http://localhost:8000` (Docker Compose sets `http://code-interpreter:8000`) | URL of the Code Interpreter service. Set it to an empty string to remove the action from all chats. |
-| `CODE_INTERPRETER_DEFAULT_TIMEOUT_MS` | `60000` | Time limit for one code run, in milliseconds. |
-| `CODE_INTERPRETER_MAX_OUTPUT_LENGTH` | `50000` | Maximum characters of stdout and stderr (each) returned to the model. Longer output is truncated. |
-| `CODE_INTERPRETER_MAX_STAGED_FILES` | `25` | Maximum number of chat, Agent, and Project files sent into one code run. |
-| `CODE_INTERPRETER_MAX_STAGED_BYTES` | `104857600` (100 MiB) | Maximum total size of chat, Agent, and Project files sent into one code run. |
+| `PYTHON_TOOL_TIMEOUT_MS` | `60000` | Time limit for one code run, in milliseconds. |
+| `PYTHON_TOOL_MAX_OUTPUT_LENGTH` | `50000` | Maximum characters of stdout and stderr (each) returned to the model. Longer output is truncated. |
+| `PYTHON_TOOL_MAX_STAGED_FILES` | `25` | Maximum number of chat, Agent, and Project files sent into one code run. |
+| `PYTHON_TOOL_MAX_STAGED_BYTES` | `104857600` (100 MiB) | Maximum total size of chat, Agent, and Project files sent into one code run. |
+| `PYTHON_TOOL_STAGING_CONCURRENCY` | `8` | Number of files that Onyx copies into the sandbox at the same time. |
+
+<Warning>
+  Onyx v6 does not read the old `CODE_INTERPRETER_*` names of these variables.
+  If you set `CODE_INTERPRETER_DEFAULT_TIMEOUT_MS`, `CODE_INTERPRETER_MAX_OUTPUT_LENGTH`,
+  `CODE_INTERPRETER_MAX_STAGED_FILES`, `CODE_INTERPRETER_MAX_STAGED_BYTES`, or `CODE_INTERPRETER_STAGING_CONCURRENCY`,
+  rename them, or Onyx uses the defaults. Onyx v6 also removed `CODE_INTERPRETER_BASE_URL`.
+</Warning>

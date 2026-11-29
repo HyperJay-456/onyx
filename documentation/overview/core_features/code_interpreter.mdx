@@ -1,6 +1,6 @@
 ---
 title: "Code Interpreter"
-description: "Safe and sandboxed Python runtime available to the LLM"
+description: "Sandboxed Python runtime available to the LLM"
 icon: "code"
 ---
 
@@ -8,8 +8,8 @@ The **Code Interpreter** action lets the LLM write and run Python code. Use it f
 data analysis on uploaded files, and creating or changing documents.
 
 <Tip>
-  Code Interpreter is available in all editions.
-  The default Docker Compose deployment includes the Code Interpreter service, so no extra setup is needed.
+  Code Interpreter runs the code in your sandbox. On a self-hosted deployment,
+  an admin must set up a sandbox backend before Code Interpreter is available.
 </Tip>
 
 <img className="rounded-image" src="/assets/overview/core_features/code_interpreter.webp" alt="Code Interpreter"/>
@@ -22,21 +22,25 @@ data analysis on uploaded files, and creating or changing documents.
 
 ## Features
 
-Code Interpreter runs in an isolated sandbox.
-The sandbox has no network access and cannot read files outside of its own workspace.
+Code Interpreter runs the code in your sandbox: the same sandbox that gives chats the sandbox tools.
+Each code run is independent. Network traffic from the sandbox goes through a proxy that applies the admin's policy.
 
-- **Libraries**: Common data libraries such as numpy, pandas, scipy, and matplotlib are pre-installed.
+- **Libraries**: Common data libraries such as numpy, pandas, scipy, scikit-learn, and matplotlib are pre-installed.
   The Office libraries python-docx, python-pptx, and openpyxl are also pre-installed.
 - **File input**: All files you attach to the chat are available to the code.
   Word, PowerPoint, Excel, and CSV files in a Project or in an Agent's knowledge are also available.
   The code can edit an Office template from an Agent and return the changed copy.
   Limits on file count and total size apply to each code run. The model gets a notice if a file is not available.
-- **File output**: The code can create files. Onyx returns them to you in the chat.
+- **File output**: The code can create or change files. Onyx returns them to you in the chat.
 - **Charts**: The [Chat UI](/overview/core_features/chat) renders charts and other visualizations in the conversation.
 
-## Configuration
+## Availability
 
-Admins can check the service status at **Admin Panel → Code Interpreter**. If the status is not **Connected**,
-or an admin turned the action off, Code Interpreter does not appear in the actions menu.
+Code Interpreter does not appear in the actions menu in these cases:
+
+- The deployment has no sandbox backend, or an admin turned the action off.
+- You are not signed in, or you use an incognito chat.
+- The chat uses more than one model.
+- You chat through the Slack or Discord bot, or you run deep research.
 
 For setup and troubleshooting, see the [admin configuration guide](/admins/actions/code_interpreter).
