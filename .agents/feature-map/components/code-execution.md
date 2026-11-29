@@ -1097,9 +1097,10 @@ a `staging_notice` in the result.
 3. `truncate-before-model` **Truncate output before it reaches the model.**
    `run_python` cuts stdout and stderr in the middle
    (`tools/tool_implementations/utils.py:cut_middle`), each capped at
-   `PYTHON_TOOL_MAX_OUTPUT_LENGTH`. Only the live `PythonExecutionDelta`
-   stream is complete. The saved `details` hold the truncated output, so a
-   reloaded chat shows truncated output. When live output was streamed,
+   `PYTHON_TOOL_MAX_OUTPUT_LENGTH`. The live `PythonExecutionDelta` stream
+   also stops at that many stdout characters, and stderr streams once, already
+   cut. The saved `details` hold the cut output (head and tail), so a reloaded
+   chat can show the end that the live stream left out. When live output was streamed,
    `chat/renderer.py:ToolRenderer.update` sends the final result with empty
    stdout and stderr and only the new file IDs, so the client must keep the
    deltas it already has.
