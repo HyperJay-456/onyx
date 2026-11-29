@@ -10,8 +10,8 @@ from onyx.chat.models import ContextUserFiles
 from onyx.db.models import UserFile
 from onyx.server.features.build.sandbox.harness_base import chat_file_name
 from onyx.tools.tool_implementations.python.python_tool import (
-    CODE_INTERPRETER_FILENAME_MAX_LENGTH,
-    _safe_code_interpreter_filename,
+    PYTHON_TOOL_FILENAME_MAX_LENGTH,
+    _safe_staged_filename,
 )
 
 _FILE_ID = "3f2a9c1e-0b4d-4e5f-8a6b-7c8d9e0f1a2b"
@@ -86,8 +86,8 @@ def test_the_python_tool_stages_a_chat_file_name_unchanged(
     name: str | None, file_id: str
 ) -> None:
     file_name = chat_file_name(file_id, name)
-    assert _safe_code_interpreter_filename(file_name) == file_name
-    assert len(file_name) <= CODE_INTERPRETER_FILENAME_MAX_LENGTH
+    assert _safe_staged_filename(file_name) == file_name
+    assert len(file_name) <= PYTHON_TOOL_FILENAME_MAX_LENGTH
     assert len(file_name.encode()) <= 255
     if name and name.endswith((".xlsx", ".csv", ".pptx", ".docx", ".md")):
         assert file_name.endswith(os.path.splitext(name)[1])

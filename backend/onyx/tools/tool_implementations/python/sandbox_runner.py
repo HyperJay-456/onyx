@@ -9,7 +9,7 @@ session purge deletes what a failed run leaves:
 - `code.py`, `runner.py`, `stderr`, `manifest.json`: outside the workspace,
   so they never come back as generated files.
 
-The run matches the Code Interpreter: the last bare expression prints its
+The run keeps the behavior of the removed Code Interpreter service: the last bare expression prints its
 value, stderr is separate from stdout, `timeout_ms` ends the code, and new or
 changed workspace files come back as chat files. The run directory is deleted
 at the end.
@@ -73,7 +73,7 @@ MAX_GENERATED_FILE_BYTES = 100 << 20
 _MANIFEST_MAX_ENTRIES = 1000
 _MANIFEST_MAX_BYTES = 1 << 20
 
-# Runs the code with the Code Interpreter's last-line-interactive mode, and
+# Runs the code in last-line-interactive mode (a bare last expression prints), and
 # with `--manifest`, lists the workspace's regular files as JSON.
 _RUNNER = """\
 import ast

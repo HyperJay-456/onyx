@@ -1857,38 +1857,29 @@ DEFAULT_LLM_OUTPUT_COST_PER_MTOK = max(
 #####
 # Tool Configs
 #####
-# Code Interpreter Service Configuration
-CODE_INTERPRETER_BASE_URL = os.environ.get(
-    "CODE_INTERPRETER_BASE_URL", "http://localhost:8000"
-)
+# The Python tool (run_python), which runs in the user's harness sandbox.
+PYTHON_TOOL_TIMEOUT_MS = int(os.environ.get("PYTHON_TOOL_TIMEOUT_MS") or 60_000)
 
-CODE_INTERPRETER_DEFAULT_TIMEOUT_MS = int(
-    os.environ.get("CODE_INTERPRETER_DEFAULT_TIMEOUT_MS") or 60_000
-)
-
-CODE_INTERPRETER_MAX_OUTPUT_LENGTH = int(
-    os.environ.get("CODE_INTERPRETER_MAX_OUTPUT_LENGTH") or 50_000
+PYTHON_TOOL_MAX_OUTPUT_LENGTH = int(
+    os.environ.get("PYTHON_TOOL_MAX_OUTPUT_LENGTH") or 50_000
 )
 
 # Backstop on per-execution file staging. Session files accumulate over a chat
 # (generated artifacts get carried forward), and staging each one is a blocking
-# object-store read + upload in the request worker; an unbounded set can block
-# longer than the api-server liveness window. Cap by count and cumulative bytes
-# and drop the overflow (oldest first).
-CODE_INTERPRETER_MAX_STAGED_FILES = int(
-    os.environ.get("CODE_INTERPRETER_MAX_STAGED_FILES") or 25
+# object-store read + sandbox write in the request worker; an unbounded set can
+# block longer than the api-server liveness window. Cap by count and cumulative
+# bytes and drop the overflow (oldest first).
+PYTHON_TOOL_MAX_STAGED_FILES = int(
+    os.environ.get("PYTHON_TOOL_MAX_STAGED_FILES") or 25
 )
 
-CODE_INTERPRETER_MAX_STAGED_BYTES = int(
-    os.environ.get("CODE_INTERPRETER_MAX_STAGED_BYTES") or 100 * 1024 * 1024
+PYTHON_TOOL_MAX_STAGED_BYTES = int(
+    os.environ.get("PYTHON_TOOL_MAX_STAGED_BYTES") or 100 * 1024 * 1024
 )
 
-# Bounds the fan-out of both staging phases — reading files from the object
-# store and uploading cache misses to the sandbox — so neither blocks the
-# request worker serially nor overwhelms a backend with a burst. Each I/O call
-# is individually bounded by its own per-request timeout.
-CODE_INTERPRETER_STAGING_CONCURRENCY = int(
-    os.environ.get("CODE_INTERPRETER_STAGING_CONCURRENCY") or 8
+# Bounds the fan-out of reading staged files from the object store.
+PYTHON_TOOL_STAGING_CONCURRENCY = int(
+    os.environ.get("PYTHON_TOOL_STAGING_CONCURRENCY") or 8
 )
 
 # Per-call MCP read timeout; configurable since some tools (e.g. data-agent

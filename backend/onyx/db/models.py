@@ -9030,7 +9030,8 @@ class ScimGroupMapping(Base):
 
 
 class CodeInterpreterServer(Base):
-    """Details about the code interpreter server"""
+    """The removed Code Interpreter service's on/off switch. Unused since the
+    Python tool runs in the harness sandbox; the table stays."""
 
     __tablename__ = "code_interpreter_server"
 

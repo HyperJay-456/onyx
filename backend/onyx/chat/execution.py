@@ -1088,12 +1088,8 @@ def construct_chat_tools(
         # The chat agent and its subagents share one sandbox turn. Deep
         # research turns never offer the sandbox tools.
         if not setup.sandbox_tools:
-            # Without a sandbox, the Python tool needs the Code Interpreter.
-            if any(isinstance(tool, PythonTool) for tool in tools) and (
-                not PythonTool.code_interpreter_available()
-            ):
-                tools = [tool for tool in tools if not isinstance(tool, PythonTool)]
-            return tools, None
+            # The Python tool runs only in the sandbox.
+            return [tool for tool in tools if not isinstance(tool, PythonTool)], None
         sandbox = SANDBOX_TOOLS[llm.config.tool_family]
         turn = SandboxTurn(
             tenant_id=get_current_tenant_id(),

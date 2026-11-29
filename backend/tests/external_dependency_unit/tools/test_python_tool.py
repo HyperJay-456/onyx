@@ -1,37 +1,45 @@
-"""Python execution preserves uploaded files, saved output, and batch fallback."""
+"""Python execution in a chat turn: the sandbox run gets the chat's files,
+and the saved packets keep the code and its output. The sandbox run itself
+is faked here; `sandbox_container/test_python_tool_harness.py` runs it in a
+real container."""
 
 from __future__ import annotations
 
 import io
 import json
-import threading
-from collections.abc import Generator
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import UploadFile
 from fastapi.background import BackgroundTasks
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
-import onyx.tools.tool_implementations.python.code_interpreter_client as ci_mod
+from onyx.agents.tools import ToolInvocation, ToolProgress
+from onyx.chat import process_message
 from onyx.chat.process_message import handle_stream_message_objects
 from onyx.db.models import Persona
 from onyx.db.tools import get_builtin_tool
 from onyx.file_store.models import ChatFileType, FileDescriptor
 from onyx.llm.model_response import Delta
+from onyx.server.features.build.sandbox import harness_factory
+from onyx.server.features.build.sandbox.models import HarnessSandboxRef
 from onyx.server.features.projects.api import upload_user_files
 from onyx.server.query_and_chat.chat_backend import get_chat_session
 from onyx.server.query_and_chat.models import SendMessageRequest
 from onyx.server.query_and_chat.streaming_models import (
-    Packet,
     PythonToolDelta,
     PythonToolStart,
 )
+from onyx.tools.models import PythonExecutionDelta
 from onyx.tools.tool_implementations.code_mode.shapes import OPENAI_CODE_MODE
+from onyx.tools.tool_implementations.python import python_tool
 from onyx.tools.tool_implementations.python.python_tool import PythonTool
+from onyx.tools.tool_implementations.python.sandbox_runner import (
+    SandboxPythonRun,
+    StagedFile,
+)
 from tests.external_dependency_unit.answer.stream_test_utils import (
     create_chat_session,
     final_answer,
@@ -40,145 +48,44 @@ from tests.external_dependency_unit.code_mode_helpers import code_step, tool_ste
 from tests.external_dependency_unit.conftest import create_test_user
 from tests.unit.onyx.agents.fakes import ScriptedLLM
 
-# ---------------------------------------------------------------------------
-# Mock Code Interpreter Server
-# ---------------------------------------------------------------------------
+
+class _Run(BaseModel):
+    code: str
+    files: list[StagedFile]
+    timeout_ms: int
 
 
-class CapturedRequest:
-    """A single HTTP request captured by the mock server."""
-
-    def __init__(self, method: str, path: str, body: bytes) -> None:
-        self.method = method
-        self.path = path
-        self.body = body
-
-    def json_body(self) -> dict[str, Any]:
-        return json.loads(self.body)
-
-
-class _MockCIHandler(BaseHTTPRequestHandler):
-    """HTTP handler that records every request and returns canned responses."""
-
-    server: MockCodeInterpreterServer
-
-    def do_POST(self) -> None:
-        body = self._read_body()
-        self._capture("POST", body)
-
-        if self.path == "/v1/files":
-            self.server._file_counter += 1
-            self._respond_json(
-                200, {"file_id": f"mock-ci-file-{self.server._file_counter}"}
-            )
-        elif self.path == "/v1/execute/stream":
-            if self.server.streaming_enabled:
-                self._respond_sse(
-                    [
-                        (
-                            "output",
-                            {"stream": "stdout", "data": "mock output\n"},
-                        ),
-                        (
-                            "result",
-                            {
-                                "exit_code": 0,
-                                "timed_out": False,
-                                "duration_ms": 50,
-                                "files": [],
-                            },
-                        ),
-                    ]
-                )
-            else:
-                self._respond_json(404, {"error": "not found"})
-        elif self.path == "/v1/execute":
-            self._respond_json(
-                200,
-                {
-                    "stdout": "mock output\n",
-                    "stderr": "",
-                    "exit_code": 0,
-                    "timed_out": False,
-                    "duration_ms": 50,
-                    "files": [],
-                },
-            )
-        else:
-            self._respond_json(404, {"error": "not found"})
-
-    def do_GET(self) -> None:
-        self._capture("GET", b"")
-        if self.path == "/health":
-            self._respond_json(200, {"status": "ok"})
-        else:
-            self._respond_json(404, {"error": "not found"})
-
-    def do_DELETE(self) -> None:
-        self._capture("DELETE", b"")
-        self.send_response(200)
-        self.end_headers()
-
-    def _read_body(self) -> bytes:
-        length = int(self.headers.get("Content-Length", 0))
-        return self.rfile.read(length) if length else b""
-
-    def _capture(self, method: str, body: bytes) -> None:
-        self.server.captured_requests.append(
-            CapturedRequest(method=method, path=self.path, body=body)
-        )
-
-    def _respond_json(self, status: int, data: dict[str, Any]) -> None:
-        payload = json.dumps(data).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
-
-    def _respond_sse(self, events: list[tuple[str, dict[str, Any]]]) -> None:
-        frames = []
-        for event_type, data in events:
-            frames.append(f"event: {event_type}\ndata: {json.dumps(data)}\n\n")
-        payload = "".join(frames).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
-
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        pass
-
-
-class MockCodeInterpreterServer(HTTPServer):
-    """HTTPServer wrapper that records requests for assertions."""
+class FakeSandboxRuns:
+    """Records the sandbox runs and answers each with "mock output"."""
 
     def __init__(self) -> None:
-        super().__init__(("localhost", 0), _MockCIHandler)
-        self.captured_requests: list[CapturedRequest] = []
-        self._file_counter = 0
-        self.streaming_enabled: bool = True
+        self.runs: list[_Run] = []
 
-    @property
-    def url(self) -> str:
-        host, port = self.server_address  # ty: ignore[invalid-assignment]
-        return f"http://{host!s}:{port}"
-
-    def start(self) -> None:
-        threading.Thread(target=self.serve_forever, daemon=True).start()
-
-    def get_requests(
+    def __call__(
         self,
-        method: str | None = None,
-        path: str | None = None,
-    ) -> list[CapturedRequest]:
-        results = self.captured_requests
-        if method:
-            results = [r for r in results if r.method == method]
-        if path:
-            results = [r for r in results if r.path == path]
-        return results
+        sandbox: object,  # noqa: ARG002
+        ref: HarnessSandboxRef,  # noqa: ARG002
+        *,
+        code: str,
+        files: list[StagedFile],
+        invocation: ToolInvocation,
+        timeout_ms: int,
+        max_output_chars: int,  # noqa: ARG002
+    ) -> SandboxPythonRun:
+        self.runs.append(_Run(code=code, files=files, timeout_ms=timeout_ms))
+        invocation.update(
+            ToolProgress(
+                details=PythonExecutionDelta(stdout="mock output\n", stderr="")
+            )
+        )
+        return SandboxPythonRun(
+            stdout="mock output\n",
+            stderr="",
+            exit_code=0,
+            timed_out=False,
+            generated_files=[],
+            notice=None,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -186,27 +93,17 @@ class MockCodeInterpreterServer(HTTPServer):
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def mock_ci_server() -> Generator[MockCodeInterpreterServer, None, None]:
-    server = MockCodeInterpreterServer()
-    server.start()
-    yield server
-    server.shutdown()
-
-
-@pytest.fixture(autouse=True)
-def _configure_interpreter(
-    monkeypatch: pytest.MonkeyPatch, mock_ci_server: MockCodeInterpreterServer
-) -> None:
-    from onyx.tools.tool_implementations.python import python_tool
-
-    monkeypatch.setattr(ci_mod, "_health_cache", {})
-    monkeypatch.setattr(python_tool, "CODE_INTERPRETER_BASE_URL", mock_ci_server.url)
-    monkeypatch.setattr(
-        python_tool,
-        "CodeInterpreterClient",
-        lambda: ci_mod.CodeInterpreterClient(mock_ci_server.url),
-    )
+@pytest.fixture
+def sandbox_runs(monkeypatch: pytest.MonkeyPatch) -> FakeSandboxRuns:
+    """Turns offer the sandbox; its calls go to a mock, its Python runs to
+    the fake."""
+    runs = FakeSandboxRuns()
+    monkeypatch.setattr(process_message, "sandbox_tools_available", lambda: True)
+    monkeypatch.setattr(process_message, "sandbox_tools_configured", lambda: True)
+    monkeypatch.setattr(python_tool, "sandbox_tools_configured", lambda: True)
+    monkeypatch.setattr(harness_factory, "get_harness_sandbox", MagicMock)
+    monkeypatch.setattr(python_tool, "run_python_in_sandbox", runs)
+    return runs
 
 
 def _python_step(code: str, code_mode: bool) -> Delta:
@@ -237,16 +134,14 @@ def _attach_python_tool_to_default_persona(db_session: Session) -> None:
 
 
 @pytest.mark.parametrize("additional_context", [None, "Use the attached CSV."])
-def test_code_interpreter_receives_chat_files(
+def test_python_run_receives_chat_files(
     db_session: Session,
-    mock_ci_server: MockCodeInterpreterServer,
+    sandbox_runs: FakeSandboxRuns,
     _attach_python_tool_to_default_persona: None,
     code_mode: bool,
     initialize_file_store: None,  # noqa: ARG001
     additional_context: str | None,
 ) -> None:
-    mock_ci_server.captured_requests.clear()
-    mock_ci_server._file_counter = 0
 
     user = create_test_user(db_session, "ci_test_admin")
     chat_session = create_chat_session(db_session=db_session, user=user)
@@ -304,35 +199,20 @@ def test_code_interpreter_receives_chat_files(
         parts = list(handle_stream_message_objects(new_msg_req=msg_req, user=user))
         assert final_answer(parts) == "The result is 4."
 
-    # Verify: file uploaded and code executed via streaming.
-    assert len(mock_ci_server.get_requests(method="POST", path="/v1/files")) == 1
-    assert (
-        len(mock_ci_server.get_requests(method="POST", path="/v1/execute/stream")) == 1
-    )
-
-    # Staged input files are intentionally NOT deleted — PythonTool caches their
-    # file IDs across agent-loop iterations to avoid re-uploading on every call.
-    # The code interpreter cleans them up via its own TTL.
-    assert len(mock_ci_server.get_requests(method="DELETE")) == 0
-
-    execute_body = mock_ci_server.get_requests(
-        method="POST", path="/v1/execute/stream"
-    )[0].json_body()
-    assert execute_body["code"] == code
-    assert len(execute_body["files"]) == 1
-    assert execute_body["files"][0]["path"] == "data.csv"
+    assert len(sandbox_runs.runs) == 1
+    run = sandbox_runs.runs[0]
+    assert run.code == code
+    assert [(f.name, f.content) for f in run.files] == [("data.csv", csv_content)]
 
 
-def test_code_interpreter_replay_packets_include_code_and_output(
+def test_python_replay_packets_include_code_and_output(
     db_session: Session,
-    mock_ci_server: MockCodeInterpreterServer,
+    sandbox_runs: FakeSandboxRuns,
     _attach_python_tool_to_default_persona: None,
     code_mode: bool,
     initialize_file_store: None,  # noqa: ARG001
 ) -> None:
     """Saved Python tool items preserve the executed code and output."""
-    mock_ci_server.captured_requests.clear()
-    mock_ci_server._file_counter = 0
 
     user = create_test_user(db_session, "ci_replay_test")
     chat_session = create_chat_session(db_session=db_session, user=user)
@@ -363,9 +243,7 @@ def test_code_interpreter_replay_packets_include_code_and_output(
         db_session=db_session,
     )
 
-    assert (
-        len(mock_ci_server.get_requests(method="POST", path="/v1/execute/stream")) == 1
-    )
+    assert len(sandbox_runs.runs) == 1
 
     # The response contains `packets` — a list of packet-lists, one per
     # assistant message. We should have exactly one assistant message.
@@ -383,59 +261,5 @@ def test_code_interpreter_replay_packets_include_code_and_output(
         packet.obj.stdout
         for packet in packets
         if isinstance(packet.obj, PythonToolDelta)
-    )
-    assert "mock output" in output
-
-
-def test_code_interpreter_streaming_fallback_to_batch(
-    db_session: Session,
-    mock_ci_server: MockCodeInterpreterServer,
-    _attach_python_tool_to_default_persona: None,
-    code_mode: bool,
-    initialize_file_store: None,  # noqa: ARG001
-) -> None:
-    """When the streaming endpoint is not available (older code-interpreter),
-    execute_streaming should fall back to the batch /v1/execute endpoint."""
-    mock_ci_server.captured_requests.clear()
-    mock_ci_server._file_counter = 0
-    mock_ci_server.streaming_enabled = False
-
-    user = create_test_user(db_session, "ci_fallback_test")
-    chat_session = create_chat_session(db_session=db_session, user=user)
-
-    code = 'print("fallback test")'
-    msg_req = SendMessageRequest(
-        message="Print fallback test",
-        chat_session_id=chat_session.id,
-        stream=True,
-    )
-
-    with patch(
-        "onyx.chat.process_message.get_llm_for_persona",
-        return_value=ScriptedLLM(
-            [
-                _python_step(code, code_mode),
-                Delta(content="The result is 4."),
-            ],
-            max_input_tokens=128000,
-        ),
-    ):
-        try:
-            packets = list(
-                handle_stream_message_objects(new_msg_req=msg_req, user=user)
-            )
-        finally:
-            mock_ci_server.streaming_enabled = True
-
-    # Streaming was attempted first (returned 404), then fell back to batch
-    assert (
-        len(mock_ci_server.get_requests(method="POST", path="/v1/execute/stream")) == 1
-    )
-    assert len(mock_ci_server.get_requests(method="POST", path="/v1/execute")) == 1
-
-    output = "".join(
-        packet.obj.stdout
-        for packet in packets
-        if isinstance(packet, Packet) and isinstance(packet.obj, PythonToolDelta)
     )
     assert "mock output" in output

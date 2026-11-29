@@ -74,7 +74,7 @@ SEARCH_FILES_DIR = f"{CHAT_FILES_DIR}/search"
 # The longest file name, in UTF-8 bytes, of the VM's file system.
 _MAX_NAME_BYTES = 255
 # The longest file name, in characters, that the Python tool stages
-# (CODE_INTERPRETER_FILENAME_MAX_LENGTH).
+# (python_tool.py:PYTHON_TOOL_FILENAME_MAX_LENGTH).
 _MAX_NAME_CHARS = 200
 # Characters that chat file names never keep: the ones that a shell reads,
 # also inside double quotes (the tools tell the model to use the paths in
