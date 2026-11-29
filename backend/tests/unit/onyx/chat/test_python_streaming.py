@@ -16,15 +16,17 @@ from onyx.tools.models import (
     PythonExecutionDelta,
     ToolContext,
 )
+from onyx.tools.tool_implementations.python.models import SandboxPythonRun
 from onyx.tools.tool_implementations.python.python_tool import PythonTool
-from onyx.tools.tool_implementations.python.sandbox_runner import SandboxPythonRun
 
 TOOL_MODULE = "onyx.tools.tool_implementations.python.python_tool"
 
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_python_streams_chunks_without_repeating_final_output(fails: bool) -> None:
-    def run(*_args: object, invocation: ToolInvocation, **_kwargs: object) -> SandboxPythonRun:
+    def run(
+        *_args: object, invocation: ToolInvocation, **_kwargs: object
+    ) -> SandboxPythonRun:
         # As the sandbox run: stdout live, stderr once at the end.
         invocation.update(ToolProgress(details=PythonExecutionDelta(stdout="hello\n")))
         invocation.update(ToolProgress(details=PythonExecutionDelta(stdout="hello\n")))

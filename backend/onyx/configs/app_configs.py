@@ -1869,9 +1869,7 @@ PYTHON_TOOL_MAX_OUTPUT_LENGTH = int(
 # object-store read + sandbox write in the request worker; an unbounded set can
 # block longer than the api-server liveness window. Cap by count and cumulative
 # bytes and drop the overflow (oldest first).
-PYTHON_TOOL_MAX_STAGED_FILES = int(
-    os.environ.get("PYTHON_TOOL_MAX_STAGED_FILES") or 25
-)
+PYTHON_TOOL_MAX_STAGED_FILES = int(os.environ.get("PYTHON_TOOL_MAX_STAGED_FILES") or 25)
 
 PYTHON_TOOL_MAX_STAGED_BYTES = int(
     os.environ.get("PYTHON_TOOL_MAX_STAGED_BYTES") or 100 * 1024 * 1024

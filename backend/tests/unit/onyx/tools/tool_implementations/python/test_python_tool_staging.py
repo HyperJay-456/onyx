@@ -12,15 +12,15 @@ from onyx.agents.tools import ToolInvocation
 from onyx.llm.cancellation import CancellationSignal
 from onyx.llm.models import ToolResult
 from onyx.tools.models import ChatFile, ToolContext
+from onyx.tools.tool_implementations.python.models import (
+    SandboxPythonRun,
+    StagedFile,
+)
 from onyx.tools.tool_implementations.python.python_tool import (
     PythonTool,
     _build_staging_notice,
     _code_references_file,
     _select_files_for_staging,
-)
-from onyx.tools.tool_implementations.python.sandbox_runner import (
-    SandboxPythonRun,
-    StagedFile,
 )
 
 TOOL_MODULE = "onyx.tools.tool_implementations.python.python_tool"
@@ -179,7 +179,9 @@ def test_referenced_file_prioritized_then_recency_backfill() -> None:
 @patch(f"{TOOL_MODULE}.PYTHON_TOOL_MAX_STAGED_FILES", 1)
 def test_referenced_old_file_read_unreferenced_recent_not() -> None:
     counts = {"old.csv": 0, "new.csv": 0}
-    _, runs = _run_tool(_lazy_files(list(counts), counts), code="open('old.csv').read()")
+    _, runs = _run_tool(
+        _lazy_files(list(counts), counts), code="open('old.csv').read()"
+    )
     assert runs.names() == ["old.csv"]
     assert counts == {"old.csv": 1, "new.csv": 0}
 

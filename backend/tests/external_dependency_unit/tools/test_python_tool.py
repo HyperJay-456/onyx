@@ -35,11 +35,11 @@ from onyx.server.query_and_chat.streaming_models import (
 from onyx.tools.models import PythonExecutionDelta
 from onyx.tools.tool_implementations.code_mode.shapes import OPENAI_CODE_MODE
 from onyx.tools.tool_implementations.python import python_tool
-from onyx.tools.tool_implementations.python.python_tool import PythonTool
-from onyx.tools.tool_implementations.python.sandbox_runner import (
+from onyx.tools.tool_implementations.python.models import (
     SandboxPythonRun,
     StagedFile,
 )
+from onyx.tools.tool_implementations.python.python_tool import PythonTool
 from tests.external_dependency_unit.answer.stream_test_utils import (
     create_chat_session,
     final_answer,
